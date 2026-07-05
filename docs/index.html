@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QGIS Plugin Downloader</title>
+<meta name="description" content="Download every QGIS plugin into one folder — with progress and pause/resume. Standalone app and QGIS plugin. By GIS-GEORGIA.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316a34a'/%3E%3Cpath d='M16 6v12m0 0l-5-5m5 5l5-5M8 24h16' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#2a313c;
+    --text:#e6edf3; --muted:#9aa7b4; --accent:#16a34a; --accent2:#22c55e;
+    --code:#0b0f15; --radius:14px; --maxw:1080px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
+      "Noto Sans Georgian",Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.6;
+  }
+  a{color:var(--accent2); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 22px}
+
+  /* header */
+  header{
+    position:sticky; top:0; z-index:20; backdrop-filter:blur(8px);
+    background:rgba(13,17,23,.82); border-bottom:1px solid var(--border);
+  }
+  .nav{display:flex; align-items:center; gap:16px; height:60px}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:700}
+  .brand .logo{width:30px; height:30px; border-radius:8px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2))}
+  .nav .spacer{flex:1}
+  .nav a.navlink{color:var(--muted); font-size:.95rem}
+  .nav a.navlink:hover{color:var(--text); text-decoration:none}
+  .langbtns{display:flex; border:1px solid var(--border); border-radius:999px; overflow:hidden}
+  .langbtns button{
+    background:transparent; color:var(--muted); border:0; padding:6px 12px;
+    font-size:.85rem; cursor:pointer; font-family:inherit;
+  }
+  .langbtns button.active{background:var(--accent); color:#fff}
+
+  /* hero */
+  .hero{padding:72px 0 56px; text-align:center;
+    background:radial-gradient(1200px 400px at 50% -80px,rgba(34,197,94,.14),transparent)}
+  .badge{display:inline-block; font-size:.8rem; color:var(--accent2);
+    border:1px solid rgba(34,197,94,.4); border-radius:999px; padding:4px 12px; margin-bottom:20px}
+  h1{font-size:clamp(2rem,5vw,3.2rem); margin:0 0 14px; line-height:1.15;
+    background:linear-gradient(180deg,#fff,#b9c6d3); -webkit-background-clip:text;
+    background-clip:text; -webkit-text-fill-color:transparent}
+  .sub{font-size:1.18rem; color:var(--muted); max-width:640px; margin:0 auto 30px}
+  .cta{display:flex; gap:12px; justify-content:center; flex-wrap:wrap}
+  .btn{display:inline-flex; align-items:center; gap:8px; padding:12px 22px;
+    border-radius:10px; font-weight:600; border:1px solid var(--border); cursor:pointer}
+  .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .btn.primary:hover{background:var(--accent2); text-decoration:none}
+  .btn.ghost{background:var(--panel); color:var(--text)}
+  .btn.ghost:hover{border-color:var(--accent); text-decoration:none}
+
+  /* sections */
+  section{padding:56px 0; border-top:1px solid var(--border)}
+  h2{font-size:1.8rem; margin:0 0 8px}
+  .lead{color:var(--muted); margin:0 0 30px}
+
+  /* app mockup */
+  .showcase{display:grid; grid-template-columns:1fr 1fr; gap:40px; align-items:center}
+  @media(max-width:820px){.showcase{grid-template-columns:1fr}}
+  .app{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.45)}
+  .app .titlebar{display:flex; align-items:center; gap:7px; padding:10px 14px;
+    background:var(--panel2); border-bottom:1px solid var(--border)}
+  .dot{width:11px; height:11px; border-radius:50%}
+  .dot.r{background:#ff5f56}.dot.y{background:#ffbd2e}.dot.g{background:#27c93f}
+  .app .titletext{margin-left:8px; font-size:.85rem; color:var(--muted)}
+  .app .body{padding:16px}
+  .row{display:flex; align-items:center; gap:10px; margin-bottom:12px}
+  .row label{width:78px; font-size:.82rem; color:var(--muted)}
+  .field{flex:1; background:var(--code); border:1px solid var(--border);
+    border-radius:7px; padding:8px 10px; font-size:.82rem; color:var(--muted)}
+  .mini{background:var(--panel2); border:1px solid var(--border); border-radius:7px;
+    padding:8px 10px; font-size:.82rem}
+  .appbtns{display:flex; gap:8px; margin:14px 0}
+  .appbtn{padding:7px 14px; border-radius:7px; font-size:.82rem; border:1px solid var(--border);
+    background:var(--panel2)}
+  .appbtn.pri{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .pbar{height:9px; background:var(--code); border-radius:999px; overflow:hidden; margin:6px 0 4px}
+  .pbar > span{display:block; height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .plabel{font-size:.75rem; color:var(--muted); margin-bottom:10px}
+  .logbox{background:var(--code); border:1px solid var(--border); border-radius:7px;
+    padding:10px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.72rem;
+    color:#8fb99a; height:92px; overflow:hidden}
+
+  /* features */
+  .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:22px}
+  .card .ic{width:40px; height:40px; border-radius:10px; display:grid; place-items:center;
+    background:rgba(34,197,94,.12); color:var(--accent2); margin-bottom:12px; font-size:1.2rem}
+  .card h3{margin:0 0 6px; font-size:1.08rem}
+  .card p{margin:0; color:var(--muted); font-size:.94rem}
+
+  /* install */
+  .tabs{display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap}
+  .tab{padding:8px 16px; border-radius:8px; border:1px solid var(--border);
+    background:var(--panel); cursor:pointer; font-size:.9rem; color:var(--muted); font-family:inherit}
+  .tab.active{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .panel-code{display:none}
+  .panel-code.active{display:block}
+  pre{background:var(--code); border:1px solid var(--border); border-radius:10px;
+    padding:16px; overflow:auto; position:relative; margin:0 0 14px}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem; color:#cdd9e5}
+  .copy{position:absolute; top:8px; right:8px; background:var(--panel2); border:1px solid var(--border);
+    color:var(--muted); border-radius:6px; padding:4px 10px; font-size:.72rem; cursor:pointer;
+    font-family:inherit}
+  .copy:hover{color:var(--text)}
+  .step{color:var(--muted); font-size:.94rem; margin:6px 0}
+
+  footer{padding:40px 0; border-top:1px solid var(--border); color:var(--muted); font-size:.9rem}
+  .foot{display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; align-items:center}
+
+  [data-i18n]{}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="brand"><span class="logo"></span> QGIS Plugin Downloader</div>
+    <div class="spacer"></div>
+    <a class="navlink" href="#features" data-i18n="nav_features">Features</a>
+    <a class="navlink" href="#install" data-i18n="nav_install">Install</a>
+    <a class="navlink" href="https://github.com/GIS-GEORGIA/qgis-plugin-downloader">GitHub</a>
+    <div class="langbtns">
+      <button data-lang="en" class="active" onclick="setLang('en')">EN</button>
+      <button data-lang="ka" onclick="setLang('ka')">ქარ</button>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="wrap">
+    <span class="badge" data-i18n="badge">Free &amp; open source · by GIS-GEORGIA</span>
+    <h1 data-i18n="hero_title">Download every QGIS plugin into one folder</h1>
+    <p class="sub" data-i18n="hero_sub">A simple tool that grabs all plugins from the official QGIS repository — with live progress and pause / resume. Works as a standalone app and as a QGIS plugin.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install" data-i18n="cta_get">Get started</a>
+      <a class="btn ghost" href="https://github.com/GIS-GEORGIA/qgis-plugin-downloader">
+        <span data-i18n="cta_gh">View on GitHub</span></a>
+    </div>
+  </div>
+</div>
+
+<!-- SHOWCASE -->
+<section>
+  <div class="wrap showcase">
+    <div>
+      <h2 data-i18n="show_title">One click, all plugins</h2>
+      <p class="lead" data-i18n="show_lead">Pick a folder, hit Start, and watch the overall and per-file progress. Pause and resume anytime — already-downloaded plugins are skipped, so you can stop and continue later.</p>
+      <p class="lead" data-i18n="show_lead2">The interface opens in English by default and switches to Georgian in one click.</p>
+    </div>
+    <div class="app" aria-hidden="true">
+      <div class="titlebar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="titletext">QGIS Plugin Downloader</span>
+      </div>
+      <div class="body">
+        <div class="row"><label data-i18n="m_lang">Language:</label><span class="mini">English ▾</span></div>
+        <div class="row"><label data-i18n="m_folder">Folder:</label><span class="field">C:\QGIS\all-plugins</span></div>
+        <div class="appbtns">
+          <span class="appbtn pri" data-i18n="m_start">Start</span>
+          <span class="appbtn" data-i18n="m_pause">Pause</span>
+          <span class="appbtn" data-i18n="m_stop">Stop</span>
+        </div>
+        <div class="pbar"><span style="width:62%"></span></div>
+        <div class="plabel" data-i18n="m_prog">Progress: 2087 / 3364</div>
+        <div class="pbar"><span style="width:88%"></span></div>
+        <div class="plabel">QuickWKT.3.4.zip — 20.1 KB / 22.9 KB</div>
+        <div class="logbox">✓ QuickMapServices 0.19.36<br>✓ qgis2web 3.20.0<br>✓ QuickWKT 3.4<br>✓ DataPlotly 4.0.1<br>…</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="wrap">
+    <h2 data-i18n="feat_title">Features</h2>
+    <p class="lead" data-i18n="feat_lead">Everything you need to mirror the QGIS plugin repository locally.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">📦</div><h3 data-i18n="f1t">All plugins, one folder</h3><p data-i18n="f1p">Fetches the full list from plugins.qgis.org and downloads each plugin's latest stable ZIP.</p></div>
+      <div class="card"><div class="ic">📊</div><h3 data-i18n="f2t">Live progress</h3><p data-i18n="f2p">Overall count and per-file byte progress, plus a running log of everything downloaded.</p></div>
+      <div class="card"><div class="ic">⏯️</div><h3 data-i18n="f3t">Pause &amp; resume</h3><p data-i18n="f3p">Pause mid-download and continue later. Finished files are skipped across restarts.</p></div>
+      <div class="card"><div class="ic">🧩</div><h3 data-i18n="f4t">App + QGIS plugin</h3><p data-i18n="f4p">The same code runs standalone or inside QGIS from the Plugins menu.</p></div>
+      <div class="card"><div class="ic">🌐</div><h3 data-i18n="f5t">Bilingual</h3><p data-i18n="f5p">English by default, switchable to Georgian — both in the app and here.</p></div>
+      <div class="card"><div class="ic">⚡</div><h3 data-i18n="f6t">PyQt6 / PyQt5</h3><p data-i18n="f6p">Prefers PyQt6 and falls back to PyQt5, so it runs on current QGIS and QGIS 4.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- INSTALL -->
+<section id="install">
+  <div class="wrap">
+    <h2 data-i18n="inst_title">Install</h2>
+    <p class="lead" data-i18n="inst_lead">Choose how you want to run it.</p>
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('standalone',this)" data-i18n="tab_standalone">Standalone app</button>
+      <button class="tab" onclick="showTab('plugin',this)" data-i18n="tab_plugin">QGIS plugin</button>
+    </div>
+
+    <div class="panel-code active" id="tab-standalone">
+      <p class="step" data-i18n="s1" >1. Requires Python 3 and PyQt6.</p>
+      <pre><button class="copy" onclick="copyPre(this)">copy</button><code>git clone https://github.com/GIS-GEORGIA/qgis-plugin-downloader
+cd qgis-plugin-downloader
+pip install PyQt6
+python standalone.py</code></pre>
+      <p class="step" data-i18n="s2">Or just double-click <b>run.bat</b> on Windows.</p>
+    </div>
+
+    <div class="panel-code" id="tab-plugin">
+      <p class="step" data-i18n="p1">1. The QGIS plugin folder must have no hyphens. Clone it as <b>plugin_downloader</b>:</p>
+      <pre><button class="copy" onclick="copyPre(this)">copy</button><code>$dst = "$env:APPDATA\QGIS\QGIS3\profiles\default\python\plugins\plugin_downloader"
+git clone https://github.com/GIS-GEORGIA/qgis-plugin-downloader $dst</code></pre>
+      <p class="step" data-i18n="p2">2. Start QGIS → Plugins → Manage and Install Plugins → Installed → enable <b>Plugin Downloader</b>.</p>
+      <p class="step" data-i18n="p3">3. A "Download all plugins…" button appears in the toolbar and Plugins menu. No separate Qt install needed — QGIS ships with it.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <div data-i18n="foot_left">Built by GIS-GEORGIA · MIT-style open source</div>
+    <div><a href="https://github.com/GIS-GEORGIA/qgis-plugin-downloader">github.com/GIS-GEORGIA</a></div>
+  </div>
+</footer>
+
+<script>
+const I18N = {
+  nav_features:{en:"Features",ka:"შესაძლებლობები"},
+  nav_install:{en:"Install",ka:"ინსტალაცია"},
+  badge:{en:"Free & open source · by GIS-GEORGIA",ka:"უფასო და ღია კოდი · GIS-GEORGIA"},
+  hero_title:{en:"Download every QGIS plugin into one folder",ka:"ჩამოწერე ყველა QGIS ფლაგინი ერთ საქაღალდეში"},
+  hero_sub:{en:"A simple tool that grabs all plugins from the official QGIS repository — with live progress and pause / resume. Works as a standalone app and as a QGIS plugin.",ka:"მარტივი ხელსაწყო, რომელიც QGIS-ის ოფიციალური რეპოზიტორიიდან ყველა ფლაგინს ჩამოწერს — ცოცხალი პროგრესითა და pause / resume-ით. მუშაობს ცალკე პროგრამად და QGIS ფლაგინად."},
+  cta_get:{en:"Get started",ka:"დაწყება"},
+  cta_gh:{en:"View on GitHub",ka:"GitHub-ზე ნახვა"},
+  show_title:{en:"One click, all plugins",ka:"ერთი დაწკაპუნება — ყველა ფლაგინი"},
+  show_lead:{en:"Pick a folder, hit Start, and watch the overall and per-file progress. Pause and resume anytime — already-downloaded plugins are skipped, so you can stop and continue later.",ka:"აირჩიე საქაღალდე, დააჭირე „დაწყებას" და ადევნე თვალი საერთო და თითო ფაილის პროგრესს. დააპაუზე და გააგრძელე ნებისმიერ დროს — უკვე ჩამოწერილი ფლაგინები გამოტოვდება, ამიტომ შეგიძლია გააჩერო და მოგვიანებით განაგრძო."},
+  show_lead2:{en:"The interface opens in English by default and switches to Georgian in one click.",ka:"ინტერფეისი default-ად ინგლისურად იხსნება და ერთი დაწკაპუნებით ქართულზე გადადის."},
+  m_lang:{en:"Language:",ka:"ენა:"}, m_folder:{en:"Folder:",ka:"საქაღალდე:"},
+  m_start:{en:"Start",ka:"დაწყება"}, m_pause:{en:"Pause",ka:"პაუზა"}, m_stop:{en:"Stop",ka:"გაჩერება"},
+  m_prog:{en:"Progress: 2087 / 3364",ka:"პროგრესი: 2087 / 3364"},
+  feat_title:{en:"Features",ka:"შესაძლებლობები"},
+  feat_lead:{en:"Everything you need to mirror the QGIS plugin repository locally.",ka:"ყველაფერი, რაც QGIS-ის ფლაგინების რეპოზიტორიის ლოკალურად ჩამოსაწერად გჭირდება."},
+  f1t:{en:"All plugins, one folder",ka:"ყველა ფლაგინი ერთ საქაღალდეში"},
+  f1p:{en:"Fetches the full list from plugins.qgis.org and downloads each plugin's latest stable ZIP.",ka:"წამოიღებს სრულ სიას plugins.qgis.org-იდან და ჩამოწერს თითო ფლაგინის უახლეს სტაბილურ ZIP-ს."},
+  f2t:{en:"Live progress",ka:"ცოცხალი პროგრესი"},
+  f2p:{en:"Overall count and per-file byte progress, plus a running log of everything downloaded.",ka:"საერთო რაოდენობა და თითო ფაილის ბაიტების პროგრესი, პლუს ლოგი ყველა ჩამოწერილზე."},
+  f3t:{en:"Pause & resume",ka:"პაუზა და გაგრძელება"},
+  f3p:{en:"Pause mid-download and continue later. Finished files are skipped across restarts.",ka:"დააპაუზე ჩამოტვირთვის შუაში და მოგვიანებით განაგრძე. დასრულებული ფაილები თავიდან გაშვებისასაც გამოტოვდება."},
+  f4t:{en:"App + QGIS plugin",ka:"აპი + QGIS ფლაგინი"},
+  f4p:{en:"The same code runs standalone or inside QGIS from the Plugins menu.",ka:"ერთი და იგივე კოდი მუშაობს ცალკე ან QGIS-ის შიგნით Plugins მენიუდან."},
+  f5t:{en:"Bilingual",ka:"ორენოვანი"},
+  f5p:{en:"English by default, switchable to Georgian — both in the app and here.",ka:"ინგლისური default-ად, ქართულზე გადართვით — აპშიც და აქაც."},
+  f6t:{en:"PyQt6 / PyQt5",ka:"PyQt6 / PyQt5"},
+  f6p:{en:"Prefers PyQt6 and falls back to PyQt5, so it runs on current QGIS and QGIS 4.",ka:"უპირატესობას PyQt6-ს ანიჭებს, საჭიროებისას PyQt5-ზე გადადის — მუშაობს დღევანდელ QGIS-ზეც და QGIS 4-ზეც."},
+  inst_title:{en:"Install",ka:"ინსტალაცია"},
+  inst_lead:{en:"Choose how you want to run it.",ka:"აირჩიე, როგორ გინდა გაშვება."},
+  tab_standalone:{en:"Standalone app",ka:"ცალკე პროგრამა"},
+  tab_plugin:{en:"QGIS plugin",ka:"QGIS ფლაგინი"},
+  s1:{en:"1. Requires Python 3 and PyQt6.",ka:"1. საჭიროა Python 3 და PyQt6."},
+  s2:{en:"Or just double-click <b>run.bat</b> on Windows.",ka:"ან უბრალოდ ორმაგი დაწკაპუნება <b>run.bat</b>-ზე (Windows)."},
+  p1:{en:"1. The QGIS plugin folder must have no hyphens. Clone it as <b>plugin_downloader</b>:",ka:"1. QGIS ფლაგინის საქაღალდე დეფისების გარეშე უნდა იყოს. დააკლონე როგორც <b>plugin_downloader</b>:"},
+  p2:{en:"2. Start QGIS → Plugins → Manage and Install Plugins → Installed → enable <b>Plugin Downloader</b>.",ka:"2. გახსენი QGIS → Plugins → Manage and Install Plugins → Installed → ჩართე <b>Plugin Downloader</b>."},
+  p3:{en:'3. A "Download all plugins…" button appears in the toolbar and Plugins menu. No separate Qt install needed — QGIS ships with it.',ka:'3. ტულბარსა და Plugins მენიუში გამოჩნდება ღილაკი „ყველა ფლაგინის ჩამოტვირთვა…". Qt-ის ცალკე დაყენება არ სჭირდება — QGIS-ს თან მოაქვს.'},
+  foot_left:{en:"Built by GIS-GEORGIA · open source",ka:"შექმნა GIS-GEORGIA-მ · ღია კოდი"},
+};
+function setLang(l){
+  document.documentElement.lang=l;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k=el.getAttribute('data-i18n'); if(I18N[k]&&I18N[k][l]!=null) el.innerHTML=I18N[k][l];
+  });
+  document.querySelectorAll('.langbtns button').forEach(b=>
+    b.classList.toggle('active', b.getAttribute('data-lang')===l));
+  try{localStorage.setItem('qpd_lang',l)}catch(e){}
+}
+function showTab(id,btn){
+  document.querySelectorAll('.panel-code').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  document.querySelectorAll('.tabs .tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+}
+function copyPre(btn){
+  const code=btn.parentElement.querySelector('code').innerText;
+  navigator.clipboard.writeText(code).then(()=>{const o=btn.textContent;btn.textContent='✓';setTimeout(()=>btn.textContent=o,1200)});
+}
+// default English; restore saved choice if any
+setLang((()=>{try{return localStorage.getItem('qpd_lang')||'en'}catch(e){return 'en'}})());
+</script>
+</body>
+</html>
