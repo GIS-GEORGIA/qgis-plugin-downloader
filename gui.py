@@ -1,15 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-gui.py — გასაზიარებელი GUI ვიჯეტი (DownloaderWidget).
+gui.py — გასაზიარებელი Qt ვიჯეტი (DownloaderWidget).
 
 ამ ერთსა და იმავე ვიჯეტს იყენებს:
   * standalone.py — ცალკე გაშვებული პროგრამა
   * plugin.py     — QGIS ფლაგინის დიალოგი
 
-PyQt5-ს ვიყენებთ პირდაპირ — QGIS-შიც PyQt5-ია, ამიტომ ორივეგან მუშაობს.
+ინტერფეისი default-ად ინგლისურია; ენის გადამრთველით ქართულზე გადადის.
 """
-
-import os
 
 # ვცდილობთ ჯერ package-ის შიგნიდან (QGIS), მერე ცალკე გაშვებისას.
 try:
@@ -18,12 +16,22 @@ try:
         QProgressBar, QPlainTextEdit, QFileDialog, QSpinBox, QFormLayout,
     )
     from .core import DownloadWorker
+    from .i18n import tr, set_language, get_language, LANGUAGES
+    from . import qt as _qtmod
 except ImportError:
     from qt import (
         QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
         QProgressBar, QPlainTextEdit, QFileDialog, QSpinBox, QFormLayout,
     )
     from core import DownloadWorker
+    from i18n import tr, set_language, get_language, LANGUAGES
+    import qt as _qtmod
+
+# ენის ჩამოსაშლელი — PyQt5/PyQt6 ორივეში QtWidgets-შია.
+try:
+    from PyQt6.QtWidgets import QComboBox
+except ImportError:
+    from PyQt5.QtWidgets import QComboBox
 
 
 def _human(num_bytes):
@@ -41,25 +49,40 @@ class DownloaderWidget(QWidget):
         super().__init__(parent)
         self.worker = None
         self._build_ui()
+        self.retranslate()
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
         root = QVBoxLayout(self)
-
-        # --- პარამეტრები: საქაღალდე + QGIS ვერსია ---
         form = QFormLayout()
 
-        folder_row = QHBoxLayout()
-        self.path_edit = QLineEdit()
-        self.path_edit.setPlaceholderText("აირჩიე საქაღალდე, სადაც ჩამოიწერება ფლაგინები…")
-        browse_btn = QPushButton("დათვალიერება…")
-        browse_btn.clicked.connect(self._browse)
-        folder_row.addWidget(self.path_edit)
-        folder_row.addWidget(browse_btn)
-        form.addRow("საქაღალდე:", folder_row)
+        # --- ენა ---
+        self.lang_lbl = QLabel()
+        self.lang_combo = QComboBox()
+        for name, code in LANGUAGES:
+            self.lang_combo.addItem(name, code)
+        # default = LANGUAGES-ის პირველი (English).
+        self.lang_combo.setCurrentIndex(0)
+        self.lang_combo.currentIndexChanged.connect(self._on_language_changed)
+        lang_row = QHBoxLayout()
+        lang_row.addWidget(self.lang_combo)
+        lang_row.addStretch(1)
+        form.addRow(self.lang_lbl, lang_row)
 
+        # --- საქაღალდე ---
+        self.folder_lbl = QLabel()
+        self.path_edit = QLineEdit()
+        self.browse_btn = QPushButton()
+        self.browse_btn.clicked.connect(self._browse)
+        folder_row = QHBoxLayout()
+        folder_row.addWidget(self.path_edit)
+        folder_row.addWidget(self.browse_btn)
+        form.addRow(self.folder_lbl, folder_row)
+
+        # --- QGIS ვერსია ---
+        self.ver_lbl = QLabel()
         self.ver_major = QSpinBox()
-        self.ver_major.setRange(3, 3)
+        self.ver_major.setRange(3, 4)
         self.ver_major.setValue(3)
         self.ver_minor = QSpinBox()
         self.ver_minor.setRange(0, 99)
@@ -69,15 +92,15 @@ class DownloaderWidget(QWidget):
         ver_row.addWidget(QLabel("."))
         ver_row.addWidget(self.ver_minor)
         ver_row.addStretch(1)
-        form.addRow("QGIS ვერსია:", ver_row)
+        form.addRow(self.ver_lbl, ver_row)
 
         root.addLayout(form)
 
         # --- ღილაკები ---
         btn_row = QHBoxLayout()
-        self.start_btn = QPushButton("დაწყება")
-        self.pause_btn = QPushButton("პაუზა")
-        self.stop_btn = QPushButton("გაჩერება")
+        self.start_btn = QPushButton()
+        self.pause_btn = QPushButton()
+        self.stop_btn = QPushButton()
         self.pause_btn.setEnabled(False)
         self.stop_btn.setEnabled(False)
         self.start_btn.clicked.connect(self._start)
@@ -90,7 +113,7 @@ class DownloaderWidget(QWidget):
         root.addLayout(btn_row)
 
         # --- საერთო პროგრესი ---
-        self.overall_label = QLabel("მზადაა.")
+        self.overall_label = QLabel()
         root.addWidget(self.overall_label)
         self.overall_bar = QProgressBar()
         root.addWidget(self.overall_bar)
@@ -106,9 +129,33 @@ class DownloaderWidget(QWidget):
         self.log_view.setReadOnly(True)
         root.addWidget(self.log_view, 1)
 
+    # ---------------------------------------------------------- translation
+    def retranslate(self):
+        """ყველა სტატიკური ტექსტის განახლება მიმდინარე ენაზე."""
+        self.lang_lbl.setText(tr("language"))
+        self.folder_lbl.setText(tr("folder"))
+        self.path_edit.setPlaceholderText(tr("folder_hint"))
+        self.browse_btn.setText(tr("browse"))
+        self.ver_lbl.setText(tr("qgis_version"))
+        self.start_btn.setText(tr("start"))
+        self.stop_btn.setText(tr("stop"))
+        # pause ღილაკის ტექსტი მდგომარეობაზეა დამოკიდებული.
+        if self.worker is not None and self.worker.is_paused():
+            self.pause_btn.setText(tr("resume"))
+        else:
+            self.pause_btn.setText(tr("pause"))
+        # idle-ის დროს overall label-ს ვანახლებთ.
+        if self.worker is None:
+            self.overall_label.setText(tr("ready"))
+
+    def _on_language_changed(self, index):
+        code = self.lang_combo.itemData(index) or "en"
+        set_language(code)
+        self.retranslate()
+
     # -------------------------------------------------------------- helpers
     def _browse(self):
-        path = QFileDialog.getExistingDirectory(self, "აირჩიე საქაღალდე")
+        path = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
         if path:
             self.path_edit.setText(path)
 
@@ -122,7 +169,7 @@ class DownloaderWidget(QWidget):
     def _start(self):
         dest = self.path_edit.text().strip()
         if not dest:
-            self._log("⚠ ჯერ აირჩიე საქაღალდე.")
+            self._log(tr("warn_no_folder"))
             return
 
         self.worker = DownloadWorker(dest, self._qgis_version(), self)
@@ -135,11 +182,11 @@ class DownloaderWidget(QWidget):
 
         self.start_btn.setEnabled(False)
         self.pause_btn.setEnabled(True)
-        self.pause_btn.setText("პაუზა")
+        self.pause_btn.setText(tr("pause"))
         self.stop_btn.setEnabled(True)
         self.overall_bar.setValue(0)
         self.file_bar.setValue(0)
-        self._log("--- დაწყება: {0} ---".format(dest))
+        self._log(tr("log_start", dest))
         self.worker.start()
 
     def _toggle_pause(self):
@@ -147,24 +194,24 @@ class DownloaderWidget(QWidget):
             return
         if self.worker.is_paused():
             self.worker.resume()
-            self.pause_btn.setText("პაუზა")
+            self.pause_btn.setText(tr("pause"))
         else:
             self.worker.pause()
-            self.pause_btn.setText("გაგრძელება")
+            self.pause_btn.setText(tr("resume"))
 
     def _stop(self):
         if self.worker:
-            self._log("--- ჩერდება… ---")
+            self._log(tr("log_stopping"))
             self.worker.stop()
 
     # --------------------------------------------------------- worker slots
     def _on_list_ready(self, total):
         self.overall_bar.setRange(0, max(total, 1))
-        self.overall_label.setText("სულ {0} ფლაგინი.".format(total))
+        self.overall_label.setText(tr("total_plugins", total))
 
     def _on_overall(self, done, total):
         self.overall_bar.setValue(done)
-        self.overall_label.setText("პროგრესი: {0} / {1}".format(done, total))
+        self.overall_label.setText(tr("progress", done, total))
 
     def _on_file(self, name, done, total):
         if total > 0:
@@ -179,8 +226,8 @@ class DownloaderWidget(QWidget):
             self.file_label.setText("{0} — {1}".format(name, _human(done)))
 
     def _on_status(self, status):
-        labels = {"running": "მიმდინარეობს…", "paused": "დაპაუზებულია",
-                  "stopped": "გაჩერებულია"}
+        labels = {"running": tr("st_running"), "paused": tr("st_paused"),
+                  "stopped": tr("st_stopped")}
         if status in labels:
             self.file_label.setText(labels[status])
 
@@ -188,10 +235,7 @@ class DownloaderWidget(QWidget):
         self.file_bar.setRange(0, 1)
         self.file_bar.setValue(0)
         self.file_label.setText("")
-        self._log(
-            "--- დასრულდა: ჩამოწერილი {0}, გამოტოვებული {1}, ჩავარდნილი {2} ---"
-            .format(downloaded, skipped, failed)
-        )
+        self._log(tr("log_done", downloaded, skipped, failed))
         self.start_btn.setEnabled(True)
         self.pause_btn.setEnabled(False)
         self.stop_btn.setEnabled(False)

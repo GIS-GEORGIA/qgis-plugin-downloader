@@ -19,8 +19,10 @@ from urllib.request import Request, urlopen
 
 try:
     from .qt import QThread, pyqtSignal
+    from .i18n import tr
 except ImportError:
     from qt import QThread, pyqtSignal
+    from i18n import tr
 
 # ოფიციალური QGIS ფლაგინების რეპოზიტორია.
 REPO_XML = "https://plugins.qgis.org/plugins/plugins.xml?qgis={qgis}"
@@ -163,21 +165,21 @@ class DownloadWorker(QThread):
         try:
             os.makedirs(self.dest_dir, exist_ok=True)
         except OSError as exc:
-            self.log.emit("საქაღალდის შექმნა ვერ მოხერხდა: {0}".format(exc))
+            self.log.emit(tr("err_mkdir", exc))
             self.finishedAll.emit(0, 0, 0)
             return
 
-        self.log.emit("ვიღებ ფლაგინების სიას (QGIS {0})...".format(self.qgis_version))
+        self.log.emit(tr("log_fetching", self.qgis_version))
         try:
             plugins = fetch_plugin_list(self.qgis_version)
         except Exception as exc:
-            self.log.emit("სიის წამოღება ჩავარდა: {0}".format(exc))
+            self.log.emit(tr("err_list", exc))
             self.finishedAll.emit(0, 0, 0)
             return
 
         total = len(plugins)
         self.listReady.emit(total)
-        self.log.emit("ნაპოვნია {0} ფლაგინი.".format(total))
+        self.log.emit(tr("log_found", total))
 
         downloaded = skipped = failed = 0
         for i, plugin in enumerate(plugins):
